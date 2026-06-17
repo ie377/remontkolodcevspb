@@ -1,0 +1,147 @@
+<!-- Formspree Popup Widget Starts here -->
+
+<!-- Кнопка вызова формы -->
+<button id="fs_widget_btn" onclick="toggleModal(true)">
+  Заказать быстро
+</button>
+
+<!-- Модальное окно (изначально скрыто) -->
+<div id="formspree__modal">
+    
+    <!-- Общий контейнер для виджета -->
+    <div id="formspree__widget"> 
+ 
+        <!-- Заголовок и кнопка закрытия -->
+        <div class="fs-header">
+            Форма быстрого заказа
+            <button onclick="toggleModal(false)" class="fs-close-btn" aria-label="Закрыть форму">
+                &times;
+            </button>
+        </div>
+     
+        <div class="fs-body"> 
+          
+            <form id="fs_form" action="https://formspree.io/f/movgnzzk" method="POST" novalidate>
+                
+                <!-- Поле 1: Что вас интересует -->
+                <div class="fs-form-group" data-name="Заказ">
+                    <label for="fs_interest">Что вас интересует</label>
+                    <textarea name="Заказ" id="fs_interest" placeholder="Хочу заказать..." rows="4" required></textarea>
+                    <div class="fs-error-message">Пожалуйста, опишите ваш заказ.</div>
+                </div>
+                
+                <!-- Поле 2: Контакт -->
+                <div class="fs-form-group" data-name="Контакт">
+                    <label for="fs_contact">Телефон или Email</label>
+                    <input type="text" name="Контакт" id="fs_contact" placeholder="+7 (XXX) XXX-XX-XX или email@example.com" required />
+                    <div class="fs-error-message">Пожалуйста, укажите ваш контактный номер или email.</div>
+                </div>
+                
+                <input type="hidden" name="_subject" value="Заказ с сайта колодцы СПб" />
+                
+                <!-- Кнопка Отправить -->
+                <button type="submit" id="fs_submit_btn" class="fs-submit-btn">Отправить</button>
+                
+                <!-- Сообщение о результате -->
+                <p id="fs_result">Нажмите "Отправить", чтобы разместить заказ.</p>
+
+            </form>
+        </div>
+    </div>
+</div>
+<!-- Formspree Popup Widget End here -->
+
+
+<script>
+const modal = document.getElementById('formspree__modal');
+const form = document.getElementById('fs_form');
+const result = document.getElementById('fs_result');
+const submitBtn = document.getElementById('fs_submit_btn');
+
+function toggleModal(show) {
+    if (show) {
+        modal.classList.add('visible');
+    } else {
+        modal.classList.remove('visible');
+        form.reset();
+        resetFormState();
+    }
+}
+
+modal.addEventListener('click', (event) => {
+    if (event.target === modal) {
+        toggleModal(false);
+    }
+});
+
+function resetFormState() {
+    form.querySelectorAll('.fs-form-group').forEach(group => {
+        group.classList.remove('invalid');
+    });
+    result.textContent = 'Нажмите "Отправить", чтобы разместить заказ.';
+    result.className = '';
+    result.id = 'fs_result';
+}
+
+form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    
+    let isValid = true;
+    const fields = form.querySelectorAll('[required]');
+    
+    fields.forEach(field => {
+        const group = field.closest('.fs-form-group');
+        if (!field.value.trim()) {
+            group.classList.add('invalid');
+            isValid = false;
+        } else {
+            group.classList.remove('invalid');
+        }
+    });
+
+    if (!isValid) {
+        result.textContent = 'Пожалуйста, заполните все обязательные поля.';
+        result.className = 'fs-error';
+        return;
+    }
+
+    submitBtn.disabled = true;
+    result.textContent = 'Отправка...';
+    result.className = 'fs-loading';
+
+    try {
+        const response = await fetch(form.action, {
+            method: form.method,
+            body: new FormData(form),
+            headers: {
+                'Accept': 'application/json'
+            }
+        });
+
+        if (response.ok) {
+            result.textContent = 'Спасибо! Ваш заказ принят. Мы свяжемся с вами.';
+            result.className = 'fs-success';
+            form.reset();
+            
+            setTimeout(() => {
+                toggleModal(false);
+            }, 4000); 
+
+        } else {
+            const data = await response.json();
+            if (data.errors) {
+                result.textContent = data.errors.map(e => e.message).join(', ') || 'Ошибка отправки!';
+            } else {
+                result.textContent = 'Ошибка отправки формы. Попробуйте позже.';
+            }
+            result.className = 'fs-error';
+        }
+    } catch (error) {
+        console.error('Submission error:', error);
+        result.textContent = 'Сетевая ошибка. Проверьте подключение.';
+        result.className = 'fs-error';
+    } finally {
+        submitBtn.disabled = false;
+    }
+});
+</script>
